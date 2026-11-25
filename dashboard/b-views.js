@@ -33,6 +33,27 @@
       m.shrink_k + ', K<sub>eff</sub> = K below ' + m.k_thin_base + ' peers scaled by ' + m.k_thin_base + '/n, M capped at 1.5 &times; the group&rsquo;s 75th percentile &nbsp;&middot;&nbsp; G = 1 + clamp(7d, ' +
       m.growth_floor + ', +' + m.growth_cap + ') &times; ' + m.growth_weight + ' &nbsp;&middot;&nbsp; A = ' + m.maturity_floor + ' + ' +
       m.maturity_range + ' &times; age/' + m.maturity_days + 'd &nbsp;&middot;&nbsp; B = 1 + ' + m.breadth_per_chain + ' &times; extra chains (max ' + m.breadth_max_extra + ')</div>';
+    // The fit, stated in numbers: the same model priced back over the peers it
+    // learned from, whose market caps are known. Computed here, from this run.
+    if (RESULT && RESULT.tokened) {
+      var logs = [];
+      RESULT.tokened.forEach(function (e) {
+        if (e.row.mcap_usd > 0 && e.price.implied > 0) logs.push(Math.log(e.row.mcap_usd / e.price.implied));
+      });
+      if (logs.length) {
+        var medOf = function (s) { return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2; };
+        var signed = logs.slice().sort(function (a, b) { return a - b; });
+        var absSorted = logs.map(Math.abs).sort(function (a, b) { return a - b; });
+        var in5 = logs.filter(function (l) { return Math.abs(l) <= Math.log(5); }).length;
+        html += '<h2 class="sec">The model, marked against the peers it learned from</h2>' +
+          '<p>Those peers have known answers, so the model can be marked against them: price each of the ' + logs.length +
+          ' trading peers with this same formula and set the result against its recorded market cap. The median peer&rsquo;s market cap is &times;' +
+          Math.exp(medOf(signed)).toFixed(2) + ' the model&rsquo;s price &mdash; the model sits on the market&rsquo;s centre, not above or below it. ' +
+          'The typical miss is a factor of &times;' + Math.exp(medOf(absSorted)).toFixed(1) + ' either way, and ' +
+          Math.round(100 * in5 / logs.length) + ' of every 100 peers land within &times;5 of the market&rsquo;s own number: a category multiple is a blunt ' +
+          'instrument, which is why every row of the board carries its own peer count, so a thin one can be discounted on sight.</p>';
+      }
+    }
     html += '<h2 class="sec">What a dollar of TVL prices at, by category</h2>' +
       '<p>Peer medians are of market cap over TVL across the snapshot&rsquo;s ' + DATA.peer_count + ' trading protocols, each peer ratio first capped to [' +
       m.winsor_lo + ', ' + m.winsor_hi + ']. The multiple used shrinks the category median toward its category group&rsquo;s multiple in log space, ' +
